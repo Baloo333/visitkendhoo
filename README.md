@@ -7,7 +7,7 @@ A community guide to **Kendhoo**, B. Kendhoo, Baa Atoll, Maldives — heritage, 
 ├── index.html         Home
 ├── history.html       History & Heritage (Magaamfulhu, Thabreyzgefaanu, timeline)
 ├── culture.html        Culture & Traditions (Dhivehi Beys, festivals)
-├── explore.html        Nature & Things To Do (Hanifaru Bay, excursions & pricing)
+├── explore.html        Nature & Things To Do (Hanifaru Bay, excursions)
 ├── plan.html            Plan Your Visit (getting there, stay, etiquette, map)
 ├── credits.html         Photo & source credits
 ├── CNAME                Tells GitHub Pages to serve the site on visitkendhoo.com
@@ -77,5 +77,5 @@ No computer needed here either:
 
 ## Notes
 - This is an independent fan/community site, not an official government tourism page — `credits.html` says so, and it's good practice to keep that disclosure.
-- Excursion pricing on the **Nature & Things To Do** page is supplied by Dhoani Maldives Guesthouse — update `explore.html` directly if prices change.
+- The excursion list on the **Nature & Things To Do** page is supplied by Dhoani Maldives Guesthouse — edit it in `data/explore.yml`.
 - All copy was written from scratch based on public research (Wikipedia, Visit Maldives, The Edition, and others) — see `credits.html` for the source list.

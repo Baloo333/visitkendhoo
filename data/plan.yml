@@ -16,17 +16,16 @@ ways_to_reach:
   - icon: 🚤
     title: Direct speedboat from Malé
     text: >
-      A more affordable, slower option: speedboat transfers run on a daily
-      schedule, taking roughly 2.5–4 hours depending on conditions and route.
-      Departure times are fixed, so confirm the day's schedule with your
-      guesthouse before booking flights.
+      A slower option: speedboat transfers run on a daily schedule, taking
+      roughly 2.5–4 hours depending on conditions and route. Departure times are
+      fixed, so confirm the day's schedule with your guesthouse before booking
+      flights.
   - icon: ⛴️
-    title: Public ferry — the budget route
+    title: Public ferry — the slow route
     text: >
       A public inter-island ferry connects Malé to Kendhoo a couple of times a
-      week, taking around 7 hours at a fraction of the speedboat cost — a slow,
-      scenic way to travel between atolls. Schedules change, so check current
-      timings locally before relying on it.
+      week, taking around 7 hours — a slow, scenic way to travel between atolls.
+      Schedules change, so check current timings locally before relying on it.
 guesthouses:
   - name: Dhoani Maldives Guesthouse
     description: >
@@ -35,16 +34,25 @@ guesthouses:
       (see the full list on the Things to Do page), and day trips to nearby
       resorts and Hanifaru Bay.
     email: contact@dhoanimaldives.com
-    phone: +960 9883177
+    phone: "+960 988 3177"
     website: www.dhoanimaldives.com
     featured: true
+  - name: Dhoani Maldives Ostrov
+    description: >
+      The newest Dhoani property, a small guesthouse on Ameenee Magu a short
+      walk from the shore. Air-conditioned deluxe rooms each have a private
+      bathroom and a balcony, plus a shared lounge.
+    email: contact@dhoanimaldives.com
+    phone: "+960 988 3177"
+    website: www.dhoanimaldives.com
+    featured: false
   - name: Dhoani Maldives Boutique
     description: >
       A sister property to Dhoani Maldives, offering a boutique experience with
       modern amenities and personalized service. Perfect for travelers seeking a
       refined stay while experiencing the authentic local life of Kendhoo.
     email: contact@dhoanimaldives.com
-    phone: +960 9883177
+    phone: "+960 988 3177"
     website: www.dhoanimaldives.com
     featured: false
   - name: Fasdheythere Inn
@@ -52,21 +60,18 @@ guesthouses:
       Named after the nearby Fasdūtherē island chain, this cozy inn is popular
       with divers and those looking to explore the Baa Atoll UNESCO Biosphere
       Reserve. It provides a warm, authentic Maldivian hospitality experience.
-    email: toursfasdheythere@gmail.com
-    phone: +960 9499266
-    website: instagram.com/fasdheythere.maldives
-    featured: false
-  - name: Nautical Nook
-    description: >
-      A charming guesthouse providing a quiet retreat on the island. It offers
-      easy access to Kendhoo's beaches and is an ideal base for independent
-      travelers looking for comfort and value.
+    email: hello@fasdheythere.com
+    phone: "+960 953 2599"
+    website: fasdheythere.com
     featured: false
   - name: Blue Cave
     description: >
       One of Kendhoo's newer additions, Blue Cave offers comfortable rooms and a
       friendly atmosphere. A great choice for visitors wanting to enjoy the
       natural beauty of the Baa Atoll in a peaceful setting.
+    email: hello@fasdheythere.com
+    phone: "+960 953 2599"
+    website: fasdheythere.com/properties/blue-cave
     featured: false
 etiquette:
   - question: What should I wear in the village?

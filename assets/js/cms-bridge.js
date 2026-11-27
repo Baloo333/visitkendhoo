@@ -18,7 +18,8 @@ async function initCMS() {
     }
 
     const [pageData, siteData] = await Promise.all([
-      fetchData(dataPath),
+      // the credits page has no data file of its own
+      page === 'credits' ? null : fetchData(dataPath),
       fetchData(siteDataPath)
     ]);
 
@@ -26,9 +27,13 @@ async function initCMS() {
     if (pageData) applyPageData(pageData, page);
 
     // Refresh reveal animations after content injection
-    if (window.observer) {
-        document.querySelectorAll('.reveal').forEach(el => window.observer.observe(el));
-    }
+    document.querySelectorAll('.reveal:not(.is-visible)').forEach(el => {
+        if (window.observer) window.observer.observe(el);
+        else el.classList.add('is-visible');
+    });
+
+    // Injected lists change the page height, so jump to the #section again
+    jumpToSection();
 
   } catch (e) {
     console.log('CMS Bridge: Operating in static mode.', e);
@@ -37,11 +42,28 @@ async function initCMS() {
 
 async function fetchData(path) {
   try {
-    const res = await fetch(path);
+    // always check for a newer copy, so CMS edits show up straight away
+    const res = await fetch(path, { cache: 'no-cache' });
     if (!res.ok) return null;
     const text = await res.text();
     return jsyaml.load(text);
   } catch(e) { return null; }
+}
+
+// Makes CMS text safe to place inside HTML
+function esc(value) {
+    return String(value == null ? '' : value)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function icon(name) {
+    return `<span class="material-symbols-outlined" aria-hidden="true">${name}</span>`;
+}
+
+// Picks an icon from words in a title; the first match wins
+function pickIcon(text, rules, fallback) {
+    const match = rules.find(([pattern]) => pattern.test(text || ''));
+    return match ? match[1] : fallback;
 }
 
 function applySiteData(data) {
@@ -56,7 +78,8 @@ function applySiteData(data) {
 
 function applyPageData(data, page) {
     if (data.hero) {
-        const heroSection = document.querySelector('section.relative.min-h-screen, header.relative.w-full');
+        // Home hero. Inner-page banners are filled by the data-cms fallback below.
+        const heroSection = document.querySelector('section.relative.min-h-screen');
         if (heroSection) {
             if (data.hero.image) {
                 const img = heroSection.querySelector('img, .bg-cover');
@@ -116,15 +139,17 @@ function applyPageData(data, page) {
             });
         }
         if (data.split_sections) {
-            const sections = document.querySelectorAll('section.py-section-gap.bg-background, section.py-section-gap.bg-surface-container-low');
+            const sections = document.querySelectorAll('section[data-split]');
             // Storytelling and Culture sections
             data.split_sections.forEach((sec, i) => {
                 const el = sections[i];
                 if (el) {
                     const img = el.querySelector('img');
                     if (img) img.src = sec.image;
+                    const tagEmoji = el.querySelector('.glass-card span.text-2xl');
+                    if (tagEmoji) tagEmoji.textContent = sec.float_tag_emoji || '';
                     const tag = el.querySelector('.glass-card span.font-body-md');
-                    if (tag) tag.innerHTML = `<span class="text-2xl">${sec.float_tag_emoji}</span> ${sec.float_tag_text}`;
+                    if (tag) tag.textContent = sec.float_tag_text || '';
                     const eyebrow = el.querySelector('.font-label-md');
                     if (eyebrow) eyebrow.textContent = sec.eyebrow;
                     const h2 = el.querySelector('h2');
@@ -147,31 +172,35 @@ function applyPageData(data, page) {
             const statsGrid = document.querySelector('#quick-facts-grid');
             if (statsGrid) {
                 statsGrid.innerHTML = data.quick_facts.map(fact => `
-                    <div class="bg-surface-container-lowest p-8 rounded-xl border border-surface-variant shadow-sm text-center reveal">
-                        <h3 class="font-headline-lg text-headline-lg text-primary">${fact.value}</h3>
-                        <p class="font-body-md text-[14px] text-on-surface-variant mt-2">${fact.label}</p>
+                    <div class="vk-fact reveal">
+                        <h3>${esc(fact.value)}</h3>
+                        <p>${esc(fact.label)}</p>
                     </div>
                 `).join('');
             }
         }
         if (data.content_sections) {
-            const sections = document.querySelectorAll('main section.grid');
+            const sections = document.querySelectorAll('main section[data-story]');
+            const squash = s => String(s || '').replace(/\s+/g, ' ').trim();
             data.content_sections.forEach((sec, i) => {
                 const el = sections[i];
                 if (el) {
                     const img = el.querySelector('img');
-                    if (img) img.src = sec.image;
-                    const tagLabel = el.querySelector('.glass-card .font-label-md');
-                    if (tagLabel) tagLabel.textContent = sec.float_tag_text;
-                    // Note: float_tag_emoji not explicitly used in the snippet for this section but could be added
+                    if (img && sec.image) img.src = sec.image;
+                    const tagLabel = el.querySelector('.vk-tag__label');
+                    if (tagLabel && sec.float_tag_text) tagLabel.textContent = sec.float_tag_text;
 
                     const h2 = el.querySelector('h2');
-                    if (h2) h2.textContent = sec.title;
-                    const ps = el.querySelectorAll('p.font-body-md');
-                    if (ps.length > 0) {
-                        // Split text if it's long? In the snippet there are two p tags.
-                        // For now just put the text in the first one.
+                    if (h2 && sec.title) h2.textContent = sec.title;
+                    // Only the text column: the first paragraph takes the CMS text,
+                    // and later paragraphs that merely repeat it are removed.
+                    const ps = el.querySelectorAll('.vk-row__body p');
+                    if (ps.length && sec.text) {
+                        const text = squash(sec.text);
                         ps[0].textContent = sec.text;
+                        Array.from(ps).slice(1).forEach(p => {
+                            if (text.includes(squash(p.textContent))) p.remove();
+                        });
                     }
                 }
             });
@@ -180,34 +209,36 @@ function applyPageData(data, page) {
 
     // Culture Page Specifics
     if (page === 'culture' && data.remedies) {
-        const grid = document.querySelector('section.w-full .grid-cols-1.md\\:grid-cols-3');
+        const grid = document.querySelector('#remedies');
         if (grid) {
+            const icons = [[/coconut|water|oil/i, 'water_drop'], [/pine|leaf|leaves|herb/i, 'eco'], [/spirit|prayer/i, 'self_improvement']];
             grid.innerHTML = data.remedies.map(r => `
-                <div class="bg-white rounded-xl overflow-hidden primary-shadow group reveal">
-                    <div class="p-6">
-                        <h3 class="font-headline-md text-headline-md text-primary mb-2">${r.name}</h3>
-                        <p class="font-body-md text-body-md text-on-surface-variant">${r.description}</p>
-                    </div>
-                </div>
+                <article class="vk-card reveal">
+                    ${icon(pickIcon(r.name, icons, 'spa'))}
+                    <h3>${esc(r.name)}</h3>
+                    <p>${esc(r.description)}</p>
+                </article>
             `).join('');
         }
     }
 
     // Explore Page Specifics
     if (page === 'explore' && data.excursions) {
-        const pricingTable = document.querySelector('#excursions .space-y-4');
-        if (pricingTable) {
-            pricingTable.innerHTML = data.excursions.map(e => `
-                <div class="flex justify-between items-center border-b border-outline-variant/30 pb-3 reveal">
-                    <div class="flex flex-col">
-                        <span class="font-body-md text-body-md text-on-background">${e.name}</span>
-                        ${e.note ? `<span class="text-[12px] text-on-surface-variant">${e.note}</span>` : ''}
+        const list = document.querySelector('#excursions .vk-excursions');
+        if (list) {
+            const icons = [
+                [/snorkel/i, 'scuba_diving'], [/dinner|lunch/i, 'restaurant'], [/fishing/i, 'phishing'],
+                [/castaway|sandbank|picnic/i, 'beach_access'], [/hopper/i, 'sailing'], [/resort/i, 'pool'],
+                [/spear/i, 'set_meal']
+            ];
+            list.innerHTML = data.excursions.map(e => `
+                <article class="vk-exc reveal">
+                    ${icon(pickIcon(e.name, icons, 'waves'))}
+                    <div>
+                        <h3>${esc(e.name)}</h3>
+                        ${e.note ? `<p>${esc(e.note)}</p>` : ''}
                     </div>
-                    <div class="text-right">
-                        <span class="font-label-md text-label-md text-primary block">${e.price}</span>
-                        ${e.unit ? `<span class="text-[10px] text-on-surface-variant uppercase">${e.unit}</span>` : ''}
-                    </div>
-                </div>
+                </article>
             `).join('');
         }
     }
@@ -217,61 +248,32 @@ function applyPageData(data, page) {
         if (data.guesthouses) {
             const grid = document.querySelector('#guesthouse-grid');
             if (grid) {
-                grid.innerHTML = data.guesthouses.map(g => `
-                    <div class="bg-surface-container-lowest p-8 rounded-xl border border-surface-variant shadow-sm group hover:-translate-y-1 transition-transform duration-300 reveal">
-                        <div class="w-12 h-12 bg-surface-container rounded-full flex items-center justify-center mb-6 text-primary">
-                            <span class="material-symbols-outlined">${g.featured ? 'hotel_class' : 'hotel'}</span>
-                        </div>
-                        <h3 class="font-headline-md text-[24px] font-semibold text-on-surface mb-4">${g.name}</h3>
-                        <p class="font-body-md text-body-md text-on-surface-variant mb-6">${g.description}</p>
-                        ${g.details ? `
-                            <ul class="text-sm text-on-surface-variant space-y-2 mb-6">
-                                ${g.details.address ? `<li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">location_on</span> ${g.details.address}</li>` : ''}
-                                ${g.details.email ? `<li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">mail</span> <a href="mailto:${g.details.email}" class="hover:text-primary transition-colors">${g.details.email}</a></li>` : ''}
-                                ${g.details.phone ? `<li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">phone</span> ${g.details.phone}</li>` : ''}
-                                ${g.details.website ? `<li class="flex items-center gap-2"><span class="material-symbols-outlined text-[18px]">language</span> <a href="${g.details.website}" target="_blank" class="hover:text-primary transition-colors">${g.details.website.replace('https://','')}</a></li>` : ''}
-                            </ul>
-                        ` : ''}
-                        ${g.button_label ? `
-                            <a href="${g.button_url}" target="_blank" class="inline-flex bg-primary text-on-primary px-6 py-2 rounded-xl font-body-md text-body-md hover:-translate-y-0.5 transition-transform duration-200">
-                                ${g.button_label}
-                            </a>
-                        ` : ''}
-                    </div>
-                `).join('');
+                grid.innerHTML = data.guesthouses.map(guesthouseCard).join('');
             }
         }
         if (data.ways_to_reach) {
-            const reachGrid = document.querySelector('#getting-there .grid-cols-1.md\\:grid-cols-3');
-            if (reachGrid) {
-                const options = reachGrid.querySelectorAll('.glass-panel');
-                data.ways_to_reach.forEach((w, i) => {
-                    if (options[i]) {
-                        const icon = options[i].querySelector('.material-symbols-outlined');
-                        // Mapping icon text to something reasonable if it's an emoji
-                        if (w.icon === '✈️') icon.textContent = 'flight';
-                        else if (w.icon === '🚤') icon.textContent = 'sailing';
-                        else if (w.icon === '⛴️') icon.textContent = 'directions_boat';
-
-                        const h3 = options[i].querySelector('h3');
-                        if (h3) h3.textContent = w.title;
-                        const p = options[i].querySelector('p');
-                        if (p) p.textContent = w.text;
-                    }
-                });
-            }
+            const ways = document.querySelectorAll('#getting-there .vk-way');
+            const emojiIcons = { '✈️': 'flight', '🚤': 'sailing', '⛴️': 'directions_boat' };
+            data.ways_to_reach.forEach((w, i) => {
+                if (ways[i]) {
+                    const ic = ways[i].querySelector('.material-symbols-outlined');
+                    if (ic && emojiIcons[w.icon]) ic.textContent = emojiIcons[w.icon];
+                    const h3 = ways[i].querySelector('h3');
+                    if (h3) h3.textContent = w.title;
+                    const p = ways[i].querySelector('p');
+                    if (p) p.textContent = w.text;
+                }
+            });
         }
         if (data.etiquette) {
-            const etiquetteGrid = document.querySelector('section.bg-surface-bright .grid');
+            const etiquetteGrid = document.querySelector('#etiquette-grid');
             if (etiquetteGrid) {
                 etiquetteGrid.innerHTML = data.etiquette.map(e => `
-                    <div class="flex items-start gap-4 p-6 glass-panel rounded-lg reveal">
-                        <span class="material-symbols-outlined text-secondary" style="font-size: 28px;">info</span>
+                    <div class="vk-faq__item reveal">
+                        ${icon('info')}
                         <div>
-                            <h4 class="font-label-md text-label-md text-on-surface uppercase mb-2">${e.question}</h4>
-                            <p class="font-body-md text-body-md text-on-surface-variant text-sm">
-                                ${e.answer}
-                            </p>
+                            <h3>${esc(e.question)}</h3>
+                            <p>${esc(e.answer)}</p>
                         </div>
                     </div>
                 `).join('');
@@ -288,9 +290,57 @@ function applyPageData(data, page) {
         }
         if (value && typeof value !== 'object') {
             if (el.tagName === 'IMG') el.src = value;
+            else if (path[path.length - 1] === 'image') el.style.backgroundImage = `url('${value}')`;
             else el.textContent = value;
         }
     });
+}
+
+// One guesthouse listing: description on the left, contact details on the right.
+// Contact fields may sit directly on the entry (CMS) or under "details".
+function guesthouseCard(g) {
+    const d = g.details || g;
+    const website = d.website ? String(d.website).trim() : '';
+    const url = website && !/^https?:\/\//i.test(website) ? `https://${website}` : website;
+    const shown = website.replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    const contacts = [
+        d.phone && ['call', `<a href="tel:${esc(String(d.phone).replace(/[^+\d]/g, ''))}">${esc(d.phone)}</a>`],
+        d.email && ['mail', `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`],
+        url && ['language', `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(shown)}</a>`],
+        d.address && ['location_on', `<span>${esc(d.address)}</span>`]
+    ].filter(Boolean);
+    const buttonUrl = g.button_url || url;
+    const buttonLabel = g.button_label || 'Visit website';
+    return `
+        <article class="vk-stay reveal">
+            <div class="vk-stay__main">
+                <h3>${esc(g.name)}${g.featured ? ' <span class="material-symbols-outlined" title="Featured">star</span>' : ''}</h3>
+                <p>${esc(g.description)}</p>
+                ${buttonUrl ? `<a class="vk-btn vk-btn--sm" href="${esc(buttonUrl)}" target="_blank" rel="noopener">${esc(buttonLabel)}</a>` : ''}
+            </div>
+            ${contacts.length ? `
+                <div class="vk-stay__contact">
+                    <h4>Contact Info</h4>
+                    <ul>${contacts.map(([name, html]) => `<li>${icon(name)} ${html}</li>`).join('')}</ul>
+                </div>
+            ` : ''}
+        </article>
+    `;
+}
+
+// Scrolls to the #section in the address, and once more after fonts and
+// photos have settled (unless the visitor has started scrolling).
+function jumpToSection() {
+    const target = window.location.hash && document.getElementById(window.location.hash.slice(1));
+    if (!target) return;
+    let touched = false;
+    ['wheel', 'touchstart', 'keydown'].forEach(type =>
+        window.addEventListener(type, () => { touched = true; }, { once: true, passive: true }));
+    const jump = () => { if (!touched) target.scrollIntoView({ behavior: 'instant' }); };
+    jump();
+    if (document.fonts) document.fonts.ready.then(() => requestAnimationFrame(jump));
+    if (document.readyState !== 'complete') window.addEventListener('load', jump, { once: true });
+    setTimeout(jump, 700);
 }
 
 function loadScript(src) {

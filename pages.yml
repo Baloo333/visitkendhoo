@@ -184,8 +184,6 @@ content:
             type: string
           - name: note
             type: string
-          - name: price
-            type: string
 
   - name: plan
     label: Plan Your Visit

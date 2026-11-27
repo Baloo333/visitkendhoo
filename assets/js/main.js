@@ -30,7 +30,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
   document.querySelectorAll('nav a, .mobile-menu a').forEach(function (a) {
     var target = a.getAttribute('href');
-    if (target === here) {
+    if (target === here && !a.classList.contains('vk-brand')) {
       a.classList.add('active');
       // Adding common active styles from the redesign
       a.classList.add('font-bold', 'border-b-2');
@@ -53,6 +53,15 @@ document.addEventListener('DOMContentLoaded', function () {
     revealEls.forEach(function (el) { window.observer.observe(el); });
   } else {
     revealEls.forEach(function (el) { el.classList.add('is-visible'); });
+  }
+
+  // Navigation: see-through over the hero, solid after scrolling
+  var nav = document.querySelector('body > nav');
+  if (nav) {
+    var onScroll = function () { nav.classList.toggle('is-scrolled', window.scrollY > 40); };
+    document.documentElement.classList.add('has-overlay-nav');
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
   }
 
   // Current year in footer
